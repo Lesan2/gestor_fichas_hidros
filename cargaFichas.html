@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Leyendas de Hidros - Gestor de Fichas</title>
+  <!-- Fuente Cinzel para estilo "fantasía" -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel&display=swap" rel="stylesheet">
+  <!-- Librería SheetJS (XLSX) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    /* Estilos base */
+    body {
+      font-family: 'Cinzel', serif;
+      background: #f3e9d2;
+      color: #3e2c21;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 2em;
+      margin-bottom: 10px;
+    }
+    /* Contenedor general */
+    #container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    /* Botones e inputs */
+    button, input[type="file"] {
+      margin: 5px;
+      padding: 5px 10px;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    /* Miniaturas de personajes */
+    #characterContainer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+      justify-content: center;
+    }
+    .character-thumb {
+      width: 90px;
+      height: 90px;
+      border: 2px solid #3e2c21;
+      border-radius: 5px;
+      background: #fff;
+      box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: transform 0.2s, border 0.2s;
+    }
+    .character-thumb:hover {
+      transform: scale(1.05);
+    }
+    .character-thumb img {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 3px;
+    }
+    .char-name-tooltip {
+      visibility: hidden;
+      opacity: 0;
+      transition: opacity 0.3s;
+      background-color: rgba(62,44,33,0.9);
+      color: #fff;
+      padding: 3px 5px;
+      position: absolute;
+      bottom: 100%;
+      left: 0;
+      z-index: 2;
+      font-size: 12px;
+      white-space: nowrap;
+      border-radius: 3px;
+    }
+    .character-thumb:hover .char-name-tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+    /* Modal para ampliar imagen */
+    #imageModal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.8);
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+    }
+    #imageModal img {
+      max-width: 90%;
+      max-height: 90%;
+    }
+    /* Panel de detalles */
+    #detailsPanel {
+      background: rgba(255,255,255,0.9);
+      border: 2px solid #3e2c21;
+      border-radius: 5px;
+      padding: 15px;
+      margin-top: 20px;
+      display: none;
+    }
+    .tabs {
+      margin-bottom: 10px;
+      text-align: center;
+    }
+    .tab-button {
+      margin: 0 5px;
+      padding: 5px 10px;
+      border: 1px solid #3e2c21;
+      border-radius: 3px;
+      background: #e2d4b7;
+      display: inline-block;
+    }
+    .tab-button.active {
+      background: #3e2c21;
+      color: #fff;
+      font-weight: bold;
+    }
+    .tab-content {
+      display: none;
+      padding: 10px;
+      border-top: 1px solid #3e2c21;
+      margin-top: 10px;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    /* Habilidades agrupadas */
+    .skill-group {
+      margin-bottom: 10px;
+      padding: 5px;
+      border: 1px solid #3e2c21;
+      border-radius: 3px;
+      background: #f9f4e8;
+    }
+    .skill-group h4 {
+      margin: 0 0 5px;
+      font-size: 1.1em;
+      text-decoration: underline;
+    }
+    /* Sección integrada de Armas/Combate en Características */
+    .combat-section {
+      margin-top: 15px;
+      padding: 5px;
+      border: 1px solid #3e2c21;
+      border-radius: 3px;
+      background: #f9f4e8;
+    }
+    .combat-section h4 {
+      margin: 0 0 5px;
+      font-size: 1.1em;
+      text-decoration: underline;
+    }
+    .combat-section table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .combat-section th, .combat-section td {
+      border: 1px solid #3e2c21;
+      padding: 3px;
+      text-align: center;
+    }
+    /* Sección para texto adicional en Características */
+    #extraTextContainer {
+      margin-top: 15px;
+      padding: 5px;
+      border: 1px solid #3e2c21;
+      border-radius: 3px;
+      background: #f9f4e8;
+    }
+    #extraTextContainer h4 {
+      margin: 0 0 5px;
+      font-size: 1.1em;
+      text-decoration: underline;
+    }
+    /* Inputs en contadores */
+    #tab-counters input {
+      width: 80px;
+      padding: 3px;
+      margin: 3px;
+    }
+    #extraCounters div {
+      margin-bottom: 5px;
+    }
+    /* Imagen del personaje */
+    #charImage {
+      border: 2px solid #3e2c21;
+      border-radius: 5px;
+    }
+    /* Estilos para los PV con bolitas */
+    .hp-bolitas {
+      margin-top: 5px;
+    }
+    .hp-bolita {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 1px solid #3e2c21;
+      border-radius: 50%;
+      background: #fff;
+      margin: 2px;
+      cursor: pointer;
+    }
+    .hp-bolita.active {
+      background: #3e2c21;
+    }
+    /* Penalización heridas graves */
+    #woundPenaltyContainer {
+      margin-top: 10px;
+    }
+    #woundPenalty {
+      font-weight: bold;
+    }
+    /* Nueva pestaña: Equipo/Magia/Especiales */
+    textarea {
+      width: 100%;
+      height: 80px;
+      margin-bottom: 10px;
+    }
+    /* Notas en formato lista */
+    #notesContainer {
+      margin-bottom: 10px;
+    }
+    .note-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .note-item textarea {
+      flex-grow: 1;
+    }
+    .note-item button {
+      margin-left: 5px;
+      background: #f00;
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      padding: 0 8px;
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <h1>Leyendas de Hidros - Gestor de Fichas</h1>
+
+  <!-- Sección de carga -->
+  <div>
+    <input type="file" id="fileInput" multiple />
+    <input type="file" id="jsonInput" accept=".json" style="display:none;" />
+    <button id="loadJsonBtn">Cargar Datos (JSON)</button>
+    <button id="downloadDataBtn">Descargar Datos (JSON)</button>
+  </div>
+
+  <!-- Contenedor de miniaturas -->
+  <div id="characterContainer"></div>
+
+  <!-- Panel de detalles del personaje -->
+  <div id="detailsPanel">
+    <h2 id="charName">Nombre Personaje</h2>
+    <div class="tabs">
+      <span class="tab-button active" data-tab="tab-stats">Características</span>
+      <span class="tab-button" data-tab="tab-skills">Habilidades</span>
+      <span class="tab-button" data-tab="tab-counters">Contadores</span>
+      <span class="tab-button" data-tab="tab-equipment">Equipo/Magia/Especiales</span>
+      <span class="tab-button" data-tab="tab-notes">Notas</span>
+    </div>
+
+    <!-- Pestaña Características -->
+    <div id="tab-stats" class="tab-content active">
+      <div style="display:flex; gap:20px;">
+        <div>
+          <h3>Características</h3>
+          <ul id="statsList"></ul>
+          <h4>Profesiones</h4>
+          <div id="professions"></div>
+          <h4>Resistencias</h4>
+          <ul id="resistancesList"></ul>
+          <h4>Defensas</h4>
+          <ul id="defensesList"></ul>
+          <h4>Extras</h4>
+          <ul id="extraStatsList"></ul>
+
+          <div class="combat-section" id="combatSection">
+            <h4>Armas/Combate</h4>
+            <table id="combatTable">
+              <thead>
+                <tr>
+                  <th>Arma/Habilidad</th>
+                  <th>Ataque</th>
+                  <th>Daño</th>
+                  <th>Ataques</th>
+                  <th>Velocidad</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <div id="extraTextContainer">
+            <h4>Texto adicional</h4>
+            <div id="extraTextLines"></div>
+            <button id="addExtraTextLineBtn">Añadir línea</button>
+          </div>
+        </div>
+        <div>
+          <h4>Imagen del personaje</h4>
+          <img id="charImage" src="" alt="Sin imagen" style="max-width:200px; max-height:200px; cursor:pointer;" />
+          <input type="file" id="charImageInput" accept="image/*" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Pestaña Habilidades -->
+    <div id="tab-skills" class="tab-content">
+      <h3>Habilidades</h3>
+      <div id="skillsContainer"></div>
+    </div>
+
+    <!-- Pestaña Contadores -->
+    <div id="tab-counters" class="tab-content">
+      <h3>Contadores</h3>
+      <div>
+        <label>Puntos de Vida:</label>
+        <label>Máx:</label><input type="number" id="pvMax" disabled>
+        <label>Actual:</label><input type="number" id="pvCurrent">
+      </div>
+      <div class="hp-bolitas" id="hpBolitas"></div>
+      <div id="woundPenaltyContainer">
+        <label>Penalización heridas graves: </label><span id="woundPenalty">0</span>
+      </div>
+      <div>
+        <label>Puntos de Magia: Máx </label><input type="number" id="pmMax" disabled>
+        <label>Actual </label><input type="number" id="pmCurrent">
+        <label>Potencia (<span id="pmPotSpan"></span>)</label>
+      </div>
+      <div>
+        <label>Puntos de Necromancia: Máx </label><input type="number" id="pNMax" disabled>
+        <label>Actual </label><input type="number" id="pNCurrent">
+        <label>Potencia (<span id="pNPotSpan"></span>)</label>
+      </div>
+      <div>
+        <label>Puntos de Alquimia: Máx </label><input type="number" id="pAMax" disabled>
+        <label>Actual </label><input type="number" id="pACurrent">
+        <label>Potencia (<span id="pAPotSpan"></span>)</label>
+      </div>
+      <div>
+        <label>Puntos de Brujería: Máx </label><input type="number" id="pBMax" disabled>
+        <label>Actual </label><input type="number" id="pBCurrent">
+        <label>Potencia (<span id="pBPotSpan"></span>)</label>
+      </div>
+      <div>
+        <label>Puntos de Fe: Máx </label><input type="number" id="pFMax" disabled>
+        <label>Actual </label><input type="number" id="pFCurrent">
+        <label>Potencia (<span id="pFPotSpan"></span>)</label>
+      </div>
+      <hr/>
+      <h4>Contadores extra</h4>
+      <div id="extraCounters"></div>
+      <button id="addExtraCounterBtn">Añadir contador extra</button>
+
+<hr/>
+<h4>PX por profesión</h4>
+<div id="pxProfContainer"></div>
+
+<hr/>
+<h4>Motivación y Expiación</h4>
+<div id="motExpContainer">
+  <div style="margin-bottom:6px;">
+    <strong>Motivación actual:</strong> <span id="motivacionVal">0</span>
+    <input id="motivacionDelta" type="number" placeholder="gastar/añadir…" style="width:110px; margin-left:6px;">
+    <button id="btnMotivar">Gastar</button>
+    <button id="btnMotivarAdd" title="Añadir motivación">Añadir</button>
+  </div>
+  <div>
+    <strong>Expiación actual:</strong> <span id="expiacionVal">0</span>
+    <input id="expiacionDelta" type="number" placeholder="+/-" style="width:110px; margin-left:6px;">
+    <button id="btnExpiacionAdd">Sumar</button>
+    <button id="btnExpiacionSub">Restar</button>
+  </div>
+</div>
+
+
+
+    </div>
+
+    <!-- Pestaña Equipo/Magia/Especiales -->
+    <div id="tab-equipment" class="tab-content">
+      <h3>Equipo / Magia / Habilidades Especiales</h3>
+      <label>Equipo:</label><textarea id="equipoTxt"></textarea>
+      <label>Magia:</label><textarea id="magiaTxt"></textarea>
+      <label>Especiales:</label><textarea id="habEspTxt"></textarea>
+    </div>
+
+    <!-- Pestaña Notas -->
+    <div id="tab-notes" class="tab-content">
+      <h3>Notas del máster</h3>
+      <div id="notesContainer"></div>
+      <button id="addNoteBtn">Añadir nota</button>
+      <button id="downloadTextBtn">Descargar texto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Autoguardado por partida -->
+<div style="margin-top:10px; padding:8px; border:1px dashed #3e2c21; border-radius:6px; background:#f9f4e8;">
+  <label for="autosaveName"><strong>Partida / nombre de autoguardado:</strong></label>
+  <input id="autosaveName" type="text" placeholder="p.ej. ávilon" style="margin-left:6px; width:220px;">
+  <button id="btnVincularAutosave">Vincular archivo…</button>
+  <button id="btnGuardarRapido">Guardar rápido</button>
+  <span id="estadoAutosave" style="margin-left:10px; font-size:12px; opacity:.8;"></span>
+</div>
+
+<!-- Lista de partidas detectadas (dropdown) -->
+<div style="margin-top:6px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+  <select id="autosaveList" style="min-width:220px;">
+    <option value="">— partidas guardadas —</option>
+  </select>
+  <button id="btnRefreshList" title="Actualizar lista">↻</button>
+  <button id="btnOlvidar" title="Olvidar vínculo de la partida seleccionada">Olvidar vínculo</button>
+  <span id="vinculoBadge" style="font-size:12px; padding:2px 6px; border-radius:10px; background:#ffcdd2;">
+    No vinculado
+  </span>
+</div>
+
+
+
+
+<!-- Modal para ampliar imagen -->
+<div id="imageModal" onclick="this.style.display='none';">
+  <img id="modalImage" src="" alt="Imagen ampliada">
+</div>
+
+<script>
+  let allCharacters = {};
+  let globalData = { order: [], characters: {} };
+  let characterOrder = [];
+  let swapSource = null;
+  let currentCharacterKey = null;
+
+  // Autocarga desde localStorage
+  if (localStorage.getItem('hidrosData')) {
+    try {
+      globalData = JSON.parse(localStorage.getItem('hidrosData'));
+      allCharacters = globalData.characters;
+      characterOrder = globalData.order;
+      renderCharacterThumbnails();
+    } catch {}
+  }
+
+  // Cambio de pestañas
+  document.querySelectorAll('.tab-button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Cargar Excel(s)
+  document.getElementById('fileInput').addEventListener('change', async event => {
+    for (let file of event.target.files) {
+      await parseExcelFile(file);
+      let key = file.name.replace(/\.[^/.]+$/, "");
+      if (!characterOrder.includes(key)) characterOrder.push(key);
+    }
+    updateGlobalCharacters();
+    renderCharacterThumbnails();
+  });
+
+  // Cargar JSON
+  document.getElementById('loadJsonBtn').addEventListener('click', () => {
+    document.getElementById('jsonInput').click();
+  });
+  document.getElementById('jsonInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const txt = await f.text();
+      const d = JSON.parse(txt);
+      globalData = d; allCharacters = d.characters; characterOrder = d.order;
+      renderCharacterThumbnails();
+      alert("JSON cargado correctamente.");
+      updateGlobalCharacters();
+    } catch (err) {
+      alert("Error al cargar JSON: " + err);
+    }
+  });
+  document.getElementById('downloadDataBtn').addEventListener('click', () => {
+    globalData.order = characterOrder;
+    globalData.characters = allCharacters;
+    const s = JSON.stringify(globalData, null, 2);
+    const b = new Blob([s], { type: "application/json" });
+    const u = URL.createObjectURL(b);
+    const a = document.createElement('a');
+    a.href = u; a.download = "datosPersonajes.json"; a.click();
+    URL.revokeObjectURL(u);
+  });
+
+function renderCharacterThumbnails() {
+  const ctr = document.getElementById('characterContainer');
+  ctr.innerHTML = '';
+  for (let i = 0; i < characterOrder.length; i++) {
+    const key = characterOrder[i];
+    const c = allCharacters[key];
+    if (!c) continue;
+
+    const div = document.createElement('div');
+    div.className = 'character-thumb';
+    div.setAttribute('data-index', i);
+
+    // Botón eliminar
+    const del = document.createElement('button');
+    del.textContent = '×';
+    Object.assign(del.style, {
+      position: 'absolute',
+      top: '2px',
+      right: '2px',
+      padding: '0 4px',
+      background: '#f00',
+      color: '#fff',
+      border: 'none',
+      borderRadius: '50%',
+      cursor: 'pointer'
+    });
+    del.addEventListener('click', e => {
+      e.stopPropagation();
+      if (confirm(`¿Eliminar "${c.datosExcel.nombre || key}"?`)) {
+        delete allCharacters[key];
+        characterOrder.splice(i, 1);
+        updateGlobalCharacters();
+        renderCharacterThumbnails();
+        document.getElementById('detailsPanel').style.display = 'none';
+      }
+    });
+    div.appendChild(del);
+
+    // Imagen o texto de miniatura
+    if (c.imagen) {
+      const img = document.createElement('img');
+      img.src = c.imagen;
+      img.style.cursor = 'pointer';
+      img.addEventListener('dblclick', () => showEnlargedImage(c.imagen));
+      div.appendChild(img);
+    } else {
+      div.textContent = 'Sin Img';
+    }
+
+    // Tooltip con nombre
+    const tip = document.createElement('div');
+    tip.className = 'char-name-tooltip';
+    tip.textContent = c.datosExcel.nombre || key;
+    div.appendChild(tip);
+
+    // Clic izquierdo: mostrar detalles
+    div.addEventListener('click', () => showCharacterDetails(key));
+
+    // Clic derecho: intercambio de posiciones
+    div.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      if (swapSource === null) {
+        // Primera pulsación: marco este thumb
+        swapSource = i;
+        div.style.border = '2px solid blue';
+      } else if (swapSource === i) {
+        // Segundo clic derecho en el mismo: desmarcar
+        swapSource = null;
+        div.style.border = '';
+      } else {
+        // Intercambio!
+        const j = i;
+        [characterOrder[swapSource], characterOrder[j]] =
+          [characterOrder[j], characterOrder[swapSource]];
+        swapSource = null;
+        updateGlobalCharacters();
+        renderCharacterThumbnails();
+      }
+    });
+
+    ctr.appendChild(div);
+  }
+}
+
+
+
+  // Auto-guardado en localStorage
+  function updateGlobalCharacters() {
+    globalData.order = characterOrder;
+    globalData.characters = allCharacters;
+    try {
+      localStorage.setItem('hidrosData', JSON.stringify(globalData));
+    } catch {}
+  }
+
+// --- Utilidades de lectura robusta ---
+// Convierte cualquier cosa a entero razonable (quita comas, texto, etc.)
+function toInt(v, def = 0) {
+  if (v == null) return def;
+  if (typeof v === 'string') {
+    v = v.replace(',', '.').match(/-?\d+(\.\d+)?/);
+    v = v ? v[0] : '';
+  }
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n) : def;
+}
+function cell(ws, r, c) { return ws[XLSX.utils.encode_cell({r, c})]; }
+
+// Busca una celda por su texto (ignorando acentos y mayúsculas)
+function findByText(ws, needle) {
+  const norm = s => (s ?? '').toString().normalize('NFD')
+                 .replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  needle = norm(needle);
+  const rng = XLSX.utils.decode_range(ws['!ref']);
+  for (let r = rng.s.r; r <= rng.e.r; r++) {
+    for (let c = rng.s.c; c <= rng.e.c; c++) {
+      if (norm(cell(ws, r, c)?.v) === needle) return { r, c };
+    }
+  }
+  return null;
+}
+
+// Lee en coordenada fija; si falla, busca por etiqueta y coge el valor a la derecha
+function getStatWithFallback(ws, fixedR, fixedC, labels = [], rightOffset = 0, def = 0) {
+  let val = toInt(cell(ws, fixedR, fixedC)?.v, def);
+  if (!Number.isFinite(val) || val < 0 || val > 999) val = def;
+  if (val === def && labels.length) {
+    for (const lbl of labels) {
+      const pos = findByText(ws, lbl);
+      if (pos) {
+        const v2 = toInt(cell(ws, pos.r, pos.c + rightOffset)?.v, def);
+        if (v2 !== def) { val = v2; break; }
+      }
+    }
+  }
+  return val;
+}
+
+
+  // Parsear Excel
+  async function parseExcelFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, { type: 'array' });
+        const name = file.name.replace(/\.[^/.]+$/, "");
+        const existing = allCharacters[name] || { notas:[], imagen:"", contadoresExtra:[], pvCurrent:null, pvWounds:[], pmCurrent:0, pNCurrent:0, pACurrent:0, pBCurrent:0, pFCurrent:0, equipo:"", magia:"", habEsp:"", caracteristicasExtra:[] };
+        let dE = {};
+        let sheet = "Ficha";
+        if (!wb.Sheets[sheet]) sheet = wb.SheetNames[0];
+        const ws = wb.Sheets[sheet];
+        if (ws) {
+          // Nombre
+          dE.nombre = ws["B1"]?.v || "Desconocido";
+          // Stats A5:K5
+          const keys = ["Fue","Con","Des","Agi","Int","Vol","Sen","Kar","Lid","Apa","Per"];
+          dE.stats = {};
+          for (let i=0;i<11;i++){
+            let cell = XLSX.utils.encode_cell({r:4,c:i});
+            dE.stats[keys[i]] = ws[cell]?.v||0;
+          }
+          // Profesiones E1:G1 (niveles en fila2)
+          dE.profesiones=[];
+          for(let c=4;c<=6;c++){
+            let nm=ws[XLSX.utils.encode_cell({r:0,c})]?.v||"",
+                nl=ws[XLSX.utils.encode_cell({r:1,c})]?.v||"";
+            if(nm) dE.profesiones.push({nombre:nm,nivel:nl});
+          }
+          // Resistencias M3:M6 (col 12 y valor en col16)
+          dE.resistencias=[];
+          for(let r=2;r<=5;r++){
+            let n=ws[XLSX.utils.encode_cell({r,c:12})]?.v||"",
+                v=ws[XLSX.utils.encode_cell({r,c:16})]?.v||0;
+            if(n) dE.resistencias.push({nombre:n,valor:v});
+          }
+          // Defensas G8:K8
+          const dKeys=["Esquivando","Parando","Bloqueando","Escudo","Combinada"];
+          dE.defensas={};
+          for(let c=6;c<=10;c++){
+            dE.defensas[dKeys[c-6]] = ws[XLSX.utils.encode_cell({r:7,c})]?.v||0;
+          }
+          // Nuevos campos extras:
+          // Protección D8 (r7,c3), protección bloqueando E8 (r7,c4)
+          dE.proteccion = ws[XLSX.utils.encode_cell({r:7,c:3})]?.v||0;
+          dE.proteccionBloqueando = ws[XLSX.utils.encode_cell({r:7,c:4})]?.v||0;
+          // Reducción al daño V4 (r3,c21)
+          dE.reduccion = ws[XLSX.utils.encode_cell({r:3,c:21})]?.v||0;
+          // Movimiento T6 (r5,c19)
+          dE.movimiento = ws[XLSX.utils.encode_cell({r:5,c:19})]?.v||0;
+          // Recuperación de Vida T7 (r6,c19)
+          dE.recuperacion = ws[XLSX.utils.encode_cell({r:6,c:19})]?.v||0;
+          // Inconsciencia T9 (r8,c19)
+          dE.inconsciencia = ws[XLSX.utils.encode_cell({r:8,c:19})]?.v||0;
+          // Habilidades (igual que antes)
+          dE.habilidades=[];
+          function addH(n,v,l,g){ if(n) dE.habilidades.push({nombre:n,valor:v,nivel:l,grupo:g}); }
+          // (reproducir bloques de filas para AGI, FUE, APA, KAR, LID, DES, PER, VOL, OTRAS, INT, SEN)
+          for(let r=15;r<=18;r++){ addH(ws[XLSX.utils.encode_cell({r,c:4})]?.v||"", ws[XLSX.utils.encode_cell({r,c:9})]?.v||0, ws[XLSX.utils.encode_cell({r,c:8})]?.v||0, "AGI"); }
+          for(let r=22;r<=24;r++){ addH(ws[XLSX.utils.encode_cell({r,c:4})]?.v||"", ws[XLSX.utils.encode_cell({r,c:9})]?.v||0, ws[XLSX.utils.encode_cell({r,c:8})]?.v||0, "FUE"); }
+          { let r=40; addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "APA"); }
+          for(let r=27;r<=31;r++){ addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "KAR"); }
+          for(let r=35;r<=36;r++){ addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "LID"); }
+          for(let r=44;r<=68;r++){ addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "DES"); }
+          for(let r=72;r<=80;r++){ addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "PER"); }
+          { let r=84; addH(ws[XLSX.utils.encode_cell({r,c:1})]?.v||"", ws[XLSX.utils.encode_cell({r,c:6})]?.v||0, ws[XLSX.utils.encode_cell({r,c:5})]?.v||0, "VOL"); }
+          for(let r=29;r<=36;r++){ addH(ws[XLSX.utils.encode_cell({r,c:9})]?.v||"", ws[XLSX.utils.encode_cell({r,c:12})]?.v||0, ws[XLSX.utils.encode_cell({r,c:13})]?.v||0, "OTRAS"); }
+          for(let r=30;r<=60;r++){ addH(ws[XLSX.utils.encode_cell({r,c:16})]?.v||"", ws[XLSX.utils.encode_cell({r,c:21})]?.v||0, ws[XLSX.utils.encode_cell({r,c:20})]?.v||0, "INT"); }
+          for(let r=66;r<=80;r++){ addH(ws[XLSX.utils.encode_cell({r,c:16})]?.v||"", ws[XLSX.utils.encode_cell({r,c:21})]?.v||0, ws[XLSX.utils.encode_cell({r,c:20})]?.v||0, "SEN"); }
+
+          // --- Empieza bloque de Habilidades Especiales ---
+          dE.especiales = [];
+
+          const especialesNombres = [
+            "Atletismo",
+            "Atr. Proyec.",
+            "Aturdir",
+            "Correr",
+            "Golpe cert.",
+            "Meditar",
+            "Mejor. Bloq.",
+            "Mov. Oscu."
+          ];
+
+          especialesNombres.forEach((nombre, i) => {
+            const fila = 29 + i; // N-30→r29 … N-37→r36, columna N→c13
+            const nivelCell = XLSX.utils.encode_cell({ r: fila, c: 13 });
+            const nivel = ws[nivelCell]?.v || 0;
+            const hab = { nombre, nivel };
+
+            // Multiplicador de “Aturdir” en K-32 → r31, c10
+            if (i === 2) {
+              const multCell = XLSX.utils.encode_cell({ r: 31, c: 10 });
+              hab.multiplicador = ws[multCell]?.v || 1;
+            }
+
+            dE.especiales.push(hab);
+          });
+          // --- Termina bloque de Habilidades Especiales ---
+
+
+
+
+
+          // Combate filas15..26
+          dE.combate=[];
+          for(let r=15;r<=26;r++){
+            let nm=ws[XLSX.utils.encode_cell({r,c:12})]?.v||"";
+            if(nm.trim()){
+              dE.combate.push({
+                arma: nm,
+                ataque: ws[XLSX.utils.encode_cell({r,c:17})]?.v||0,
+                dano: ws[XLSX.utils.encode_cell({r,c:18})]?.v||0,
+                ataques: ws[XLSX.utils.encode_cell({r,c:20})]?.v||0,
+                velocidad: ws[XLSX.utils.encode_cell({r,c:21})]?.v||0
+              });
+            }
+          }
+          // Contadores básicos
+// Contadores básicos (lectura robusta con fallback por etiqueta)
+dE.pv = toInt(cell(ws, 23, 1)?.v, 0);
+
+dE.pm    = getStatWithFallback(ws, 43, 12, ['puntos de magia','pm'], 0, 0);
+dE.pmPot = toInt(cell(ws, 41, 12)?.v, 0);
+
+dE.pN    = getStatWithFallback(ws, 48, 12, ['puntos de necromancia','pn'], 0, 0);
+dE.pNPot = toInt(cell(ws, 46, 12)?.v, 0);
+
+dE.pA    = getStatWithFallback(ws, 53, 12, ['puntos de alquimia','pa','alquimia'], 0, 0);
+dE.pAPot = toInt(cell(ws, 51, 12)?.v, 0);
+
+dE.pB    = getStatWithFallback(ws, 58, 12, ['puntos de brujeria','pb','brujeria'], 0, 0);
+dE.pBPot = toInt(cell(ws, 56, 12)?.v, 0);
+
+dE.pF    = getStatWithFallback(ws, 63, 12, ['puntos de fe','pf','fe'], 0, 0);
+dE.pFPot = toInt(cell(ws, 61, 12)?.v, 0);
+
+        }
+        allCharacters[name] = {
+          datosExcel: dE,
+          notas: existing.notas,
+          imagen: existing.imagen,
+          contadoresExtra: existing.contadoresExtra,
+          pvCurrent: existing.pvCurrent==null ? dE.pv : existing.pvCurrent,
+          pvWounds: existing.pvWounds||[],
+          pmCurrent: existing.pmCurrent||0,
+          pNCurrent: existing.pNCurrent||0,
+          pACurrent: existing.pACurrent||0,
+          pBCurrent: existing.pBCurrent||0,
+          pFCurrent: existing.pFCurrent||0,
+          equipo: existing.equipo,
+          magia: existing.magia,
+          habEsp: existing.habEsp,
+pxProfesiones: existing.pxProfesiones || {},  // { 'Profesión': PX }
+motivacion: existing.motivacion ?? 0,
+expiacion:  existing.expiacion  ?? 0,
+          caracteristicasExtra: existing.caracteristicasExtra
+        };
+        resolve();
+      };
+      reader.onerror = err => reject(err);
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+
+  function showEnlargedImage(src){
+    const m=document.getElementById('imageModal');
+    document.getElementById('modalImage').src=src;
+    m.style.display='flex';
+  }
+
+  function showCharacterDetails(key){
+    currentCharacterKey = key;
+    const c = allCharacters[key];
+    const d = c.datosExcel;
+    document.getElementById('detailsPanel').style.display='block';
+    document.getElementById('charName').textContent = d.nombre||key;
+
+    // Stats
+    const sl = document.getElementById('statsList');
+    sl.innerHTML='';
+    for(let k in d.stats){
+      let li=document.createElement('li');
+      li.textContent=`${k}: ${d.stats[k]}`;
+      sl.appendChild(li);
+    }
+    // Profesiones
+    const pd = document.getElementById('professions');
+    pd.innerHTML='';
+    d.profesiones.forEach(p=>{
+      let div=document.createElement('div');
+      div.textContent=`${p.nombre} (nivel: ${p.nivel})`;
+      pd.appendChild(div);
+    });
+    // Resistencias
+    const rl = document.getElementById('resistancesList');
+    rl.innerHTML='';
+    d.resistencias.forEach(r=>{
+      let li=document.createElement('li');
+      li.textContent=`${r.nombre}: ${r.valor}`;
+      rl.appendChild(li);
+    });
+    // Defensas
+    const dl = document.getElementById('defensesList');
+    dl.innerHTML='';
+    for(let k in d.defensas){
+      let li=document.createElement('li');
+      li.textContent=`${k}: ${d.defensas[k]}`;
+      dl.appendChild(li);
+    }
+    // Extras
+    const esl = document.getElementById('extraStatsList');
+    esl.innerHTML='';
+    [
+      {lab:'Protección',val:d.proteccion},
+      {lab:'Protección bloqueando',val:d.proteccionBloqueando},
+      {lab:'Reducción al daño',val:d.reduccion},
+      {lab:'Movimiento',val:d.movimiento},
+      {lab:'Recuperación de Vida',val:d.recuperacion},
+      {lab:'Inconsciencia',val:d.inconsciencia}
+    ].forEach(item=>{
+      let li=document.createElement('li');
+      li.textContent=`${item.lab}: ${item.val}`;
+      esl.appendChild(li);
+    });
+
+    // Combate
+    const cb = document.querySelector('#combatSection tbody');
+    cb.innerHTML='';
+    d.combate.forEach(a=>{
+      let tr=document.createElement('tr');
+      tr.innerHTML=`
+        <td>${a.arma}</td>
+        <td>${a.ataque}</td>
+        <td>${a.dano}</td>
+        <td>${a.ataques}</td>
+        <td>${a.velocidad}</td>
+      `;
+      cb.appendChild(tr);
+    });
+
+    // Imagen personaje
+    document.getElementById('charImage').src = c.imagen||'';
+
+// Habilidades
+const hc = document.getElementById('skillsContainer');
+hc.innerHTML = '';
+const byGroup = {};
+d.habilidades.forEach(h => {
+  (byGroup[h.grupo] || (byGroup[h.grupo] = [])).push(h);
+});
+for (let g in byGroup) {
+  let gd = document.createElement('div');
+  gd.className = 'skill-group';
+
+  let h4 = document.createElement('h4');
+  h4.textContent = g;
+  gd.appendChild(h4);
+
+  byGroup[g].forEach(s => {
+    let div = document.createElement('div');
+    div.textContent = `${s.nombre} ⇒ Valor: ${s.valor}, Nivel: ${s.nivel}`;
+    gd.appendChild(div);
+  });
+
+  hc.appendChild(gd);
+}
+// ← Aquí termina el render de d.habilidades
+
+// --- Empieza bloque de render de Especiales ---
+if (!d.especiales) d.especiales = [];
+const grp = document.createElement('div');
+grp.className = 'skill-group';
+
+const header = document.createElement('h4');
+header.textContent = 'Especiales';
+grp.appendChild(header);
+
+d.especiales.forEach((e, idx) => {
+  const row = document.createElement('div');
+  row.style.display = 'flex';
+  row.style.alignItems = 'center';
+  row.style.gap = '5px';
+
+  // Nombre editable
+  const nameInput = document.createElement('input');
+  nameInput.type = 'text';
+  nameInput.value = e.nombre;
+  nameInput.placeholder = 'Nombre';
+  nameInput.addEventListener('change', () => {
+    e.nombre = nameInput.value;
+    updateGlobalCharacters();
+  });
+  row.appendChild(nameInput);
+
+  // Nivel editable
+  const levelInput = document.createElement('input');
+  levelInput.type = 'number';
+  levelInput.value = e.nivel;
+  levelInput.style.width = '60px';
+  levelInput.addEventListener('change', () => {
+    e.nivel = Number(levelInput.value);
+    updateGlobalCharacters();
+  });
+  row.appendChild(levelInput);
+
+  // Multiplicador editable (opcional)
+  const multInput = document.createElement('input');
+  multInput.type = 'number';
+  multInput.value = e.multiplicador != null ? e.multiplicador : '';
+  multInput.placeholder = '×';
+  multInput.style.width = '40px';
+  multInput.addEventListener('change', () => {
+    const v = multInput.value;
+    e.multiplicador = v === '' ? null : Number(v);
+    updateGlobalCharacters();
+  });
+  row.appendChild(multInput);
+
+  // Botón borrar
+  const delBtn = document.createElement('button');
+  delBtn.textContent = '×';
+  Object.assign(delBtn.style, {
+    background: '#f00',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '50%',
+    cursor: 'pointer',
+    width: '24px',
+    height: '24px',
+    lineHeight: '18px'
+  });
+  delBtn.addEventListener('click', () => {
+    d.especiales.splice(idx, 1);
+    showCharacterDetails(currentCharacterKey);
+    updateGlobalCharacters();
+  });
+  row.appendChild(delBtn);
+
+  grp.appendChild(row);
+});
+
+// Botón para añadir nuevas habilidades especiales
+const btn = document.createElement('button');
+btn.textContent = 'Añadir especial…';
+btn.addEventListener('click', () => {
+  d.especiales.push({ nombre: 'Nueva', nivel: 0, multiplicador: null });
+  showCharacterDetails(currentCharacterKey);
+  updateGlobalCharacters();
+});
+grp.appendChild(btn);
+
+hc.appendChild(grp);
+// --- Termina bloque de render de Especiales ---
+
+
+
+    // Contadores de vida
+    const pvMaxI=document.getElementById('pvMax');
+    const pvCurI=document.getElementById('pvCurrent');
+    const hpDiv=document.getElementById('hpBolitas');
+    pvMaxI.value = d.pv||0;
+    if(c.pvCurrent==null) c.pvCurrent=d.pv;
+    pvCurI.value = c.pvCurrent;
+    if(!Array.isArray(c.pvWounds)) c.pvWounds=[];
+    while(c.pvWounds.length<d.pv) c.pvWounds.push(false);
+    if(c.pvWounds.length>d.pv) c.pvWounds=c.pvWounds.slice(0,d.pv);
+
+    function renderHP(){
+      hpDiv.innerHTML='';
+      let w=0;
+      c.pvWounds.forEach((b,i)=>{
+        const span=document.createElement('span');
+        span.className='hp-bolita'+(b?' active':'');
+        if(b) w++;
+        span.addEventListener('click',()=>{
+          c.pvWounds[i]=!c.pvWounds[i];
+          renderHP();
+          updateWoundPenalty();
+          updateGlobalCharacters();
+        });
+        hpDiv.appendChild(span);
+      });
+      let eff=d.pv-w;
+      if(c.pvCurrent>eff) c.pvCurrent=eff;
+      pvCurI.value=c.pvCurrent;
+      updateWoundPenalty();
+    }
+    renderHP();
+    pvCurI.onchange=e=>{
+      let v=Number(e.target.value),
+          w=c.pvWounds.filter(x=>x).length,
+          eff=d.pv-w;
+      if(v>eff) v=eff;
+      c.pvCurrent=v; pvCurI.value=v;
+      updateGlobalCharacters();
+    };
+
+function updateWoundPenalty(){
+  const wounds = c.pvWounds.filter(x => x).length;
+  const maxHP = d.pv || 1;
+
+  let pen;
+  if (wounds === 0) {
+    pen = 0;
+  } else {
+    // Cada 10% de la vida máxima → -1, y al menos -1 si hay 1 herida
+    pen = -Math.ceil((wounds / maxHP) / 0.1);
+  }
+
+  document.getElementById('woundPenalty').textContent = pen;
+}
+
+
+    // Magia y demás
+    ['pm','pN','pA','pB','pF'].forEach(code=>{
+      document.getElementById(code+'Max').value = d[code]||0;
+      if(c[code+'Current']==null) c[code+'Current']=d[code];
+      document.getElementById(code+'Current').value = c[code+'Current'];
+      document.getElementById(code+'PotSpan').textContent = d[code+'Pot']||0;
+      document.getElementById(code+'Current').onchange = e=>{
+        c[code+'Current']=Number(e.target.value);
+        updateGlobalCharacters();
+      };
+    });
+
+    // Contadores extra
+    const xC=document.getElementById('extraCounters');
+    xC.innerHTML='';
+    c.contadoresExtra.forEach((cnt,i)=>{
+      const wr=document.createElement('div');
+      wr.style.display='flex'; wr.style.alignItems='center';
+      const ni=document.createElement('input'); ni.type='text'; ni.value=cnt.nombre;
+      const vi=document.createElement('input'); vi.type='number'; vi.value=cnt.valor;
+      const db=document.createElement('button');
+      db.textContent='×'; Object.assign(db.style,{marginLeft:'5px',background:'#f00',color:'#fff',border:'none',borderRadius:'50%',cursor:'pointer'});
+      db.addEventListener('click',()=>{
+        c.contadoresExtra.splice(i,1);
+        showCharacterDetails(key);
+        updateGlobalCharacters();
+      });
+      ni.addEventListener('change',()=>{ cnt.nombre=ni.value; updateGlobalCharacters(); });
+      vi.addEventListener('change',()=>{ cnt.valor=Number(vi.value); updateGlobalCharacters(); });
+      wr.append(ni,vi,db);
+      xC.appendChild(wr);
+    });
+    document.getElementById('addExtraCounterBtn').onclick=()=>{
+      c.contadoresExtra.push({nombre:'Nuevo',valor:0});
+      showCharacterDetails(key);
+      updateGlobalCharacters();
+    };
+
+// ===== PX por profesión =====
+const pxWrap = document.getElementById('pxProfContainer');
+pxWrap.innerHTML = '';
+if (!c.pxProfesiones) c.pxProfesiones = {};
+
+// Crea entrada para cada profesión del Excel
+(d.profesiones || []).forEach(p => {
+  const nombre = (p.nombre || '').toString().trim();
+  if (nombre && !(nombre in c.pxProfesiones)) c.pxProfesiones[nombre] = 0;
+});
+
+// Render de filas
+(d.profesiones || []).forEach((p) => {
+  const nombre = (p.nombre || '').toString().trim();
+  if (!nombre) return;
+
+  const fila = document.createElement('div');
+  fila.style.display = 'flex';
+  fila.style.alignItems = 'center';
+  fila.style.gap = '6px';
+  fila.style.marginBottom = '6px';
+
+  const lab = document.createElement('span');
+  lab.style.minWidth = '180px';
+  lab.textContent = nombre;
+  fila.appendChild(lab);
+
+  const val = document.createElement('span');
+  val.style.minWidth = '60px';
+  val.style.textAlign = 'right';
+  val.textContent = c.pxProfesiones[nombre] || 0;
+  fila.appendChild(val);
+
+  const inp = document.createElement('input');
+  inp.type = 'number';
+  inp.placeholder = '+PX';
+  inp.style.width = '90px';
+  fila.appendChild(inp);
+
+  const btn = document.createElement('button');
+  btn.textContent = '+=';
+  btn.onclick = () => {
+    const inc = Number(inp.value) || 0;
+    if (!inc) return;
+    c.pxProfesiones[nombre] = (c.pxProfesiones[nombre] || 0) + inc;
+    val.textContent = c.pxProfesiones[nombre];
+    inp.value = '';
+    updateGlobalCharacters();
+  };
+  fila.appendChild(btn);
+
+  pxWrap.appendChild(fila);
+});
+
+// ===== Motivación / Expiación =====
+const motVal = document.getElementById('motivacionVal');
+const expVal = document.getElementById('expiacionVal');
+motVal.textContent = c.motivacion ?? 0;
+expVal.textContent = c.expiacion ?? 0;
+
+document.getElementById('btnMotivar').onclick = () => {
+  const delta = Math.abs(Number(document.getElementById('motivacionDelta').value) || 0);
+  c.motivacion = Math.max(0, (c.motivacion || 0) - delta);
+  motVal.textContent = c.motivacion;
+  document.getElementById('motivacionDelta').value = '';
+  updateGlobalCharacters();
+};
+document.getElementById('btnMotivarAdd').onclick = () => {
+  const delta = Math.abs(Number(document.getElementById('motivacionDelta').value) || 0);
+  c.motivacion = (c.motivacion || 0) + delta;
+  motVal.textContent = c.motivacion;
+  document.getElementById('motivacionDelta').value = '';
+  updateGlobalCharacters();
+};
+document.getElementById('btnExpiacionAdd').onclick = () => {
+  const delta = Math.abs(Number(document.getElementById('expiacionDelta').value) || 0);
+  c.expiacion = (c.expiacion || 0) + delta;
+  expVal.textContent = c.expiacion;
+  document.getElementById('expiacionDelta').value = '';
+  updateGlobalCharacters();
+};
+document.getElementById('btnExpiacionSub').onclick = () => {
+  const delta = Math.abs(Number(document.getElementById('expiacionDelta').value) || 0);
+  c.expiacion = (c.expiacion || 0) - delta;
+  expVal.textContent = c.expiacion;
+  document.getElementById('expiacionDelta').value = '';
+  updateGlobalCharacters();
+};
+
+
+    // Texto adicional en Características
+    const xT=document.getElementById('extraTextLines');
+    xT.innerHTML='';
+    c.caracteristicasExtra.forEach((ln,i)=>{
+      const wr=document.createElement('div');
+      wr.style.display='flex'; wr.style.alignItems='center';
+      const ta=document.createElement('textarea'); ta.style.width='100%'; ta.value=ln;
+      const db=document.createElement('button');
+      db.textContent='×'; Object.assign(db.style,{marginLeft:'5px',background:'#f00',color:'#fff',border:'none',borderRadius:'50%',cursor:'pointer'});
+      ta.onchange=e=>{ c.caracteristicasExtra[i]=e.target.value; updateGlobalCharacters(); };
+      db.onclick=()=>{
+        c.caracteristicasExtra.splice(i,1);
+        showCharacterDetails(key);
+        updateGlobalCharacters();
+      };
+      wr.append(ta,db);
+      xT.appendChild(wr);
+    });
+    document.getElementById('addExtraTextLineBtn').onclick=()=>{
+      c.caracteristicasExtra.push('');
+      showCharacterDetails(key);
+      updateGlobalCharacters();
+    };
+
+    // Equipo/Magia/Especiales
+    ['equipo','magia','habEsp'].forEach(id=>{
+      document.getElementById(id+'Txt').value = c[id];
+      document.getElementById(id+'Txt').onchange = e=>{
+        c[id]=e.target.value; updateGlobalCharacters();
+      };
+    });
+
+    // Notas
+    const nC=document.getElementById('notesContainer');
+    nC.innerHTML='';
+    c.notas.forEach((n,i)=>{
+      const wr=document.createElement('div'); wr.className='note-item';
+      const ta=document.createElement('textarea'); ta.value=n;
+      const db=document.createElement('button'); db.textContent='×';
+      db.onclick=()=>{
+        c.notas.splice(i,1);
+        showCharacterDetails(key);
+        updateGlobalCharacters();
+      };
+      ta.onchange=e=>{ c.notas[i]=e.target.value; updateGlobalCharacters(); };
+      wr.append(ta,db);
+      nC.appendChild(wr);
+    });
+    document.getElementById('addNoteBtn').onclick=()=>{
+      c.notas.push('');
+      showCharacterDetails(key);
+      updateGlobalCharacters();
+    };
+
+    // Subir imagen
+    document.getElementById('charImageInput').onchange=e=>{
+      const f=e.target.files[0];
+      if(!f) return;
+      const r=new FileReader();
+      r.onload=ev=>{
+        c.imagen=ev.target.result;
+        document.getElementById('charImage').src=c.imagen;
+        renderCharacterThumbnails();
+        updateGlobalCharacters();
+      };
+      r.readAsDataURL(f);
+    };
+  }
+
+// Descargar todas las notas en un único TXT
+document.getElementById('downloadTextBtn').addEventListener('click', () => {
+  if (!currentCharacterKey) {
+    alert('No hay personaje seleccionado.');
+    return;
+  }
+  const c = allCharacters[currentCharacterKey];
+  const nombre = (c?.datosExcel?.nombre || currentCharacterKey || 'personaje').toString();
+
+  const notas = Array.isArray(c?.notas) ? c.notas : [];
+  if (!notas.length) {
+    alert('Este personaje no tiene notas.');
+    return;
+  }
+
+  // Construye un único texto con todas las notas
+  let contenido = '';
+  notas.forEach((texto, i) => {
+    const indice = String(i + 1).padStart(2, '0');
+    const cuerpo = (texto ?? '').toString().trim();
+    if (!cuerpo) return;
+    contenido += `Nota ${indice}:\n${cuerpo}\n\n`;
+  });
+
+  if (!contenido.trim()) {
+    alert('No hay contenido en las notas para descargar.');
+    return;
+  }
+
+  const nombreArchivo = `${slugify(nombre)}_notas.txt`;
+  const blob = new Blob([contenido], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nombreArchivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+// Utilidad para nombres de archivo seguros
+function slugify(str) {
+  try {
+    return str
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // quita acentos
+      .replace(/[^a-zA-Z0-9-_ ]+/g, '')                 // quita raros
+      .trim()
+      .replace(/\s+/g, '_')                             // espacios a _
+      .toLowerCase();
+  } catch {
+    return 'nota';
+  }
+}
+
+// Autoguardado cada 5 s
+setInterval(updateGlobalCharacters, 5000);
+
+// Antes de cerrar pestaña solo guardamos en localStorage (nada de confirm ni descargas aquí)
+window.addEventListener('beforeunload', () => {
+  updateGlobalCharacters();
+});
+
+// Descarga manual del JSON completo (por si quieres llamarla desde algún sitio)
+function downloadJSON() {
+  globalData.order = characterOrder;
+  globalData.characters = allCharacters;
+  const s = JSON.stringify(globalData, null, 2);
+  const b = new Blob([s], { type: "application/json" });
+  const u = URL.createObjectURL(b);
+  const a = document.createElement('a');
+  a.href = u;
+  a.download = "datosPersonajes.json";
+  a.click();
+  URL.revokeObjectURL(u);
+}
+
+/* ================== AUTOGUARDADO (File System Access API) ==================
+   Requiere http://localhost o https. Funciona en Chrome/Edge.
+   Un archivo por “partida” (nombre en #autosaveName). Cada partida recuerda su archivo. */
+
+const AUTOSAVE_DB = 'hidros-autosave-db';
+const AUTOSAVE_STORE = 'handles';  // guarda {name -> FileSystemHandle}
+const LAST_NAME_KEY = 'hidros-last-autosave-name';
+
+// ---------- IndexedDB para guardar/leer el file handle por nombre ----------
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(AUTOSAVE_DB, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(AUTOSAVE_STORE)) db.createObjectStore(AUTOSAVE_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
+    const st = tx.objectStore(AUTOSAVE_STORE);
+    const req = st.get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbSet(key, val) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUTOSAVE_STORE, 'readwrite');
+    const st = tx.objectStore(AUTOSAVE_STORE);
+    const req = st.put(val, key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// ---------- Utilidades ----------
+function $(id){ return document.getElementById(id); }
+function nowStamp(){
+  const d = new Date();
+  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString();
+}
+function suggestFileName(name){
+  return (name || 'autoguardado').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-zA-Z0-9-_ ]+/g,'').trim().replace(/\s+/g,'_').toLowerCase() + '.json';
+}
+function getAutosaveName(){
+  return $('autosaveName').value.trim();
+}
+
+// ---------- Vincular archivo para la partida actual ----------
+async function chooseAutosaveFile() {
+  const name = getAutosaveName();
+  if (!name) { alert('Escribe un nombre de partida para vincular su archivo.'); return; }
+  if (!('showSaveFilePicker' in window)) {
+    alert('Tu navegador no permite escribir archivos directos.\nUsa Chrome/Edge y abre la app en http://localhost o https.');
+    return;
+  }
+  const handle = await showSaveFilePicker({
+    suggestedName: suggestFileName(name),
+    types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+  });
+  await idbSet(name, handle);
+  localStorage.setItem(LAST_NAME_KEY, name);
+  $('estadoAutosave').textContent = `Archivo vinculado para “${name}”.`;
+}
+
+// ---------- Obtener el handle de la partida actual ----------
+async function getAutosaveHandle() {
+  const name = getAutosaveName();
+  if (!name) return null;
+  try { return await idbGet(name); } catch { return null; }
+}
+
+// ---------- Guardado rápido / autoguardado ----------
+async function quickSave() {
+  const name = getAutosaveName();
+  if (!name) { $('estadoAutosave').textContent = 'Escribe un nombre de partida para guardar.'; return; }
+
+  let handle = await getAutosaveHandle();
+  if (!handle) {
+    // Si no hay archivo vinculado aún, pedimos uno
+    await chooseAutosaveFile();
+    handle = await getAutosaveHandle();
+    if (!handle) return; // usuario canceló
+  }
+  // Permisos
+  const perm = await handle.queryPermission({ mode: 'readwrite' }) === 'granted'
+    ? 'granted'
+    : await handle.requestPermission({ mode: 'readwrite' });
+  if (perm !== 'granted') { alert('No se concedió permiso para guardar.'); return; }
+
+  // Preparamos el JSON (usamos globalData para ser fieles a tu formato)
+  globalData.order = characterOrder;
+  globalData.characters = allCharacters;
+  const data = JSON.stringify(globalData, null, 2);
+
+  const writable = await handle.createWritable();
+  await writable.write(new Blob([data], { type: 'application/json' }));
+  await writable.close();
+
+  const ts = nowStamp();
+  $('estadoAutosave').textContent = `Último guardado: ${ts} (${name})`;
+  // Guardamos el último nombre usado para autocompletar la próxima vez
+  localStorage.setItem(LAST_NAME_KEY, name);
+}
+
+// ---------- Debounce: programa autoguardado cuando cambian datos ----------
+let autosaveTimer = null;
+function scheduleAutosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    quickSave().catch(err => {
+      console.error('Autosave error:', err);
+      $('estadoAutosave').textContent = 'Error al autoguardar (ver consola).';
+    });
+  }, 1000);
+}
+
+// Integramos el autosave con tu “flujo de cambios”.
+// Llamas a updateGlobalCharacters() tras casi todas las ediciones.
+// Le añadimos el scheduleAutosave() sin romper nada:
+const _updateGlobalCharacters = updateGlobalCharacters;
+updateGlobalCharacters = function(){
+  _updateGlobalCharacters();
+  // dispara autoguardado para la partida actual (si hay nombre)
+  if (getAutosaveName()) scheduleAutosave();
+};
+
+// ---------- UI/Atajos ----------
+window.addEventListener('load', () => {
+  // Rellenar el último nombre de partida usado
+  const last = localStorage.getItem(LAST_NAME_KEY);
+  if (last) $('autosaveName').value = last;
+
+  $('btnVincularAutosave').onclick = () => chooseAutosaveFile().catch(console.error);
+  $('btnGuardarRapido').onclick = () => quickSave().catch(console.error);
+
+  // Ctrl/Cmd+S = Guardar rápido
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      quickSave().catch(console.error);
+    }
+  });
+});
+
+// === Soporte extra de IndexedDB para listar y borrar claves (nombres de partida) ===
+async function idbKeys() {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
+    const st = tx.objectStore(AUTOSAVE_STORE);
+    if ('getAllKeys' in st) {
+      const r = st.getAllKeys();
+      r.onsuccess = () => resolve(r.result || []);
+      r.onerror = () => reject(r.error);
+    } else {
+      const keys = [];
+      const req = st.openKeyCursor();
+      req.onsuccess = (e) => {
+        const cur = e.target.result;
+        if (cur) { keys.push(cur.key); cur.continue(); }
+        else resolve(keys);
+      };
+      req.onerror = () => reject(req.error);
+    }
+  });
+}
+async function idbDelete(key) {
+  const db = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(AUTOSAVE_STORE, 'readwrite');
+    const st = tx.objectStore(AUTOSAVE_STORE);
+    const req = st.delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// === UI: refrescar lista, badge de vínculo, selección desde dropdown ===
+async function refreshAutosaveList() {
+  try {
+    const keys = await idbKeys();
+    const sel = $('autosaveList');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">— partidas guardadas —</option>';
+    keys.sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})).forEach(k => {
+      const opt = document.createElement('option');
+      opt.value = k; opt.textContent = k;
+      sel.appendChild(opt);
+    });
+    // intenta mantener selección anterior
+    if (current && [...sel.options].some(o=>o.value===current)) sel.value = current;
+  } catch (e) {
+    console.error('Error listando partidas:', e);
+  }
+}
+async function updateVinculoBadge() {
+  const badge = $('vinculoBadge');
+  const name = getAutosaveName();
+  if (!name) {
+    badge.textContent = 'Sin nombre';
+    badge.style.background = '#ffe0b2';
+    return;
+  }
+  const handle = await getAutosaveHandle();
+  if (handle) {
+    badge.textContent = 'Vinculado';
+    badge.style.background = '#c8e6c9'; // verde suave
+  } else {
+    badge.textContent = 'No vinculado';
+    badge.style.background = '#ffcdd2'; // rojo suave
+  }
+}
+
+// Cuando eliges en el dropdown, copiamos el nombre y actualizamos estado
+$('autosaveList').addEventListener('change', async () => {
+  const val = $('autosaveList').value;
+  if (val) {
+    $('autosaveName').value = val;
+    localStorage.setItem(LAST_NAME_KEY, val);
+  }
+  await updateVinculoBadge();
+});
+
+// Botón refrescar lista
+$('btnRefreshList').addEventListener('click', () => {
+  refreshAutosaveList().catch(console.error);
+});
+
+// Botón olvidar vínculo (borra solo el handle de esa partida, no tus datos)
+$('btnOlvidar').addEventListener('click', async () => {
+  const name = $('autosaveList').value || getAutosaveName();
+  if (!name) { alert('Elige una partida en la lista o escribe su nombre.'); return; }
+  if (!confirm(`¿Olvidar el archivo vinculado de “${name}”?`)) return;
+  try {
+    await idbDelete(name);
+    if (localStorage.getItem(LAST_NAME_KEY) === name) {
+      localStorage.removeItem(LAST_NAME_KEY);
+    }
+    await refreshAutosaveList();
+    await updateVinculoBadge();
+    $('estadoAutosave').textContent = `Vínculo eliminado para “${name}”.`;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar el vínculo.');
+  }
+});
+
+// Al escribir/pegar nombre, actualiza el badge (y recuerdalo)
+$('autosaveName').addEventListener('input', () => {
+  const name = getAutosaveName();
+  if (name) localStorage.setItem(LAST_NAME_KEY, name);
+  updateVinculoBadge();
+});
+
+// Integra con los puntos donde ya actualizas UI
+// - después de elegir archivo nuevo:
+const _chooseAutosaveFile = chooseAutosaveFile;
+chooseAutosaveFile = async function() {
+  await _chooseAutosaveFile();
+  await refreshAutosaveList();
+  await updateVinculoBadge();
+};
+
+// - en load inicial: rellena nombre, lista y badge
+window.addEventListener('load', () => {
+  refreshAutosaveList().then(updateVinculoBadge).catch(console.error);
+});
+
+
+</script>
+
+
+
+</script>
+</body>
+</html>
